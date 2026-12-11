@@ -24,6 +24,9 @@ const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_KEY
 const lastImagePerGroup = {};
 // ลงนัดติดตั้งผ่านแชท (#นัด / #เลื่อน / #สรุป) — ระยะทดสอบ: แชทส่วนตัวเท่านั้น ไม่เขียนลงเว็บ
 const { handleApptText, handleApptPostback } = require('./appointments');
+// ‼️ 11ธ.ค.69 ปิดลงนัดผ่านบอท (user สั่ง) — เว็บย้ายไปปฏิทินนัดหมาย AP (ตาราง appointments) แล้ว แต่คำสั่งนัดของบอทยังอ่าน/เขียนตาราง installations เก่า
+//    เปิดใหม่ = ต้องย้าย appointments.js / calendar.js มาใช้ตาราง appointments ก่อน
+const APPT_ENABLED = false;
 
 // กลุ่มทดสอบ — อ่านภาพ/ประมวลผลอย่างเดียว ไม่บันทึกลง Supabase
 const GROUP_TEST = 'C635c26c6a6e12578e79fbfb547fe3501';
@@ -48,7 +51,7 @@ app.post('/webhook',
 async function handleEvent(event) {
   // ปุ่มในการ์ดนัด (#นัด / #เลื่อน)
   if (event.type === 'postback') {
-    await handleApptPostback({ client, anthropic, supabase }, event.replyToken, event.postback?.data || '');
+    if (APPT_ENABLED) await handleApptPostback({ client, anthropic, supabase }, event.replyToken, event.postback?.data || '');
     return;
   }
   if (event.type !== 'message') return;
@@ -82,7 +85,7 @@ async function handleEvent(event) {
   if ([GROUP_CUT, GROUP_SEW, GROUP_IRON, GROUP_PACK, GROUP_TEST].includes(groupId)) {
     // กลุ่มทดสอบ (จำลองกลุ่มติดตั้ง): ตอบเฉพาะข้อความที่ขึ้นต้นด้วย # — รูป/ข้อความอื่นเงียบ (user สั่ง 13ต.ค.69)
     if (groupId === GROUP_TEST) {
-      if (message.type === 'text' && message.text.trim().startsWith('#')) {
+      if (APPT_ENABLED && message.type === 'text' && message.text.trim().startsWith('#')) {
         await handleApptText({ client, anthropic, supabase }, replyToken, message.text.trim(), 'north');
       }
       return;
